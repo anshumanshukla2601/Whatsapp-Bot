@@ -1,0 +1,68 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+*.so
+
+# Virtual Environment
+venv/
+.venv/
+env/
+ENV/
+
+# Environment Variables
+.env
+.env.*
+
+# IDE
+.vscode/
+.idea/
+
+# Jupyter
+.ipynb_checkpoints/
+
+# Logs
+*.log
+
+# OS Files
+.DS_Store
+Thumbs.db
+
+# Build
+build/
+dist/
+*.egg-info/
+
+# Database
+*.db
+*.sqlite3
+
+# Cache
+.cache/
+
+# Temporary Files
+*.tmp
+
+# FAISS Index (if regenerated)
+*.faiss
+
+# Pickle Files (optional - remove if you want to upload them)
+*.pkl
+
+# Uploaded Files
+uploads/
+
+# Generated files
+output/
+generated/
+
+# API keys and credentials
+credentials.json
+config.json
+service_account.json
+
+# WhatsApp session/auth files
+session/
+sessions/
+auth/
