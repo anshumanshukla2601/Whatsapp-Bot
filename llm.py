@@ -4,12 +4,49 @@ from typing import Optional
 from dotenv import load_dotenv
 from google import genai
 from pydantic import BaseModel, ValidationError
+from enum import Enum
 
 load_dotenv()
 
 client = genai.Client(api_key=os.getenv("GEMINI_API_KEY"))
 
 
+
+class Intent(str, Enum):
+    GREETING = "greeting"
+    SMALL_TALK = "small_talk"
+    PROPERTY_SEARCH = "property_search"
+    FOLLOW_UP = "follow_up"          # "show more", "any cheaper options"
+    SCHEDULE_VISIT = "schedule_visit"
+    UNKNOWN = "unknown"
+
+def classify_intent(user_query: str) -> Intent:
+    prompt = f"""
+Classify the user's WhatsApp message into exactly ONE category.
+
+Categories:
+- greeting: hi, hello, hey, good morning, etc. with no property details
+- small_talk: thanks, ok, bye, how are you, general chit-chat
+- property_search: user is describing what property they want (city, locality, BHK, budget, amenities, property type, etc.)
+- follow_up: asking for more options, refining a previous search ("show cheaper ones", "any with pool")
+- schedule_visit: wants to book/schedule a site visit or call
+- unknown: anything else / unclear
+
+Return ONLY the category name, nothing else.
+
+Message: "{user_query}"
+"""
+    response = client.models.generate_content(
+        model="gemini-2.5-flash",
+        contents=prompt
+    )
+    label = response.text.strip().lower()
+
+    try:
+        return Intent(label)
+    except ValueError:
+        return Intent.UNKNOWN
+    
 class PropertyFilters(BaseModel):
 
     city: Optional[str] = None
