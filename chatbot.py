@@ -1,5 +1,5 @@
 from llm import extract_filters, generate_response, classify_intent, Intent
-from search import search_properties, df
+from search import search_properties
 
 GREETING_REPLY = (
     "Hi there! 👋 I'm your property search assistant.\n\n"
@@ -35,5 +35,5 @@ def chatbot(query):
         if not any(v is not None for v in filters.model_dump().values()):
             return GREETING_REPLY
 
-        results = search_properties(df, filters)
+        results = search_properties(filters)
         return generate_response(query, results)

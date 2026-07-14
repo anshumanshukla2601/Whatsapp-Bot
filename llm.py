@@ -159,49 +159,31 @@ def dataframe_to_json(results):
 
     properties = []
 
-    for _, row in results.iterrows():
+    for row in results:
 
         properties.append({
 
             "property_id": row["property_id"],
-
             "property_type": row["property_type"],
-
             "listing_type": row["listing_type"],
-
             "city": row["city"],
-
             "locality": row["locality"],
-
             "builder": row["builder"],
-
             "society": row["society"],
-
-            "bhk": int(row["bhk"]),
-
-            "area_sqft": int(row["area_sqft"]),
-
-            "price_inr": int(row["price_inr"]),
-
-            "bathrooms": int(row["bathrooms"]),
-
-            "parking": int(row["parking"]),
-
+            "bhk": row["bhk"],
+            "area_sqft": row["area_sqft"],
+            "price_inr": row["price_inr"],
+            "bathrooms": row["bathrooms"],
+            "parking": row["parking"],
             "furnishing": row["furnishing"],
-
             "gym": row["gym"],
-
             "pool": row["pool"],
-
             "clubhouse": row["clubhouse"],
-
             "garden": row["garden"],
-
             "power_backup": row["power_backup"],
-
             "lift": row["lift"],
+            "rating": float(row["rating"])
 
-            "rating": row["rating"]
         })
 
     return properties
@@ -209,7 +191,7 @@ def dataframe_to_json(results):
 
 def generate_response(user_query, results):
 
-    if results.empty:
+    if not results:
 
         return (
             "Sorry, I couldn't find any property matching your requirements.\n\n"
@@ -220,7 +202,7 @@ def generate_response(user_query, results):
             "I'll be happy to help you find another property."
         )
 
-    properties = dataframe_to_json(results.head(5))
+    properties = dataframe_to_json(results[:5])
 
     prompt = f"""
 You are an experienced real estate consultant.
