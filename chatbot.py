@@ -1,5 +1,8 @@
 from llm import extract_filters, generate_response, classify_intent, Intent
 from search import search_properties
+from memory import load_memory,save_memory,merge_filters
+from customers import update_preferences
+from lead_score import calculate_lead_score,save_lead_score
 
 GREETING_REPLY = (
     "Hi there! 👋 I'm your property search assistant.\n\n"
@@ -14,7 +17,7 @@ SCHEDULE_REPLY = (
     "Our team will reach out shortly to confirm the date and time."
 )
 
-def chatbot(query):
+def chatbot(chat_id,query):
     intent = classify_intent(query)
     print("Intent:", intent)
 
@@ -28,8 +31,27 @@ def chatbot(query):
         return SCHEDULE_REPLY
 
     if intent in (Intent.PROPERTY_SEARCH, Intent.FOLLOW_UP, Intent.UNKNOWN):
-        filters = extract_filters(query)
+        current_filters = extract_filters(query)
+        print("Current Filters:")
+        print(current_filters)
+
+        previous_filters = load_memory(chat_id)
+        filters = merge_filters(previous_filters,current_filters)
+        print("Merged Filters:")
         print(filters)
+
+        save_memory(chat_id,filters)
+
+        update_preferences(chat_id=chat_id,
+                           city=filters.city,
+                           locality=filters.locality,
+                           property_type=filters.property_type,
+                           bhk=filters.max_bhk,
+                           budget=filters.max_price,
+                           )
+        
+        score, reason = calculate_lead_score(intent, filters)
+        save_lead_score(chat_id,score,reason)
 
         # If truly no filters were extracted, don't just dump random top properties
         if not any(v is not None for v in filters.model_dump().values()):

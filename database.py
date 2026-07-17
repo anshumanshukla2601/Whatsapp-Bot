@@ -9,4 +9,15 @@ connection = psycopg2.connect(
     password="password"
 )
 
+connection.autocommit = False
 cursor = connection.cursor(cursor_factory=RealDictCursor)
+
+def commit():
+    connection.commit()
+
+def rollback():
+    connection.rollback()
+
+def close():
+    cursor.close()
+    connection.close()
