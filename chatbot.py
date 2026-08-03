@@ -1,5 +1,8 @@
+from warnings import filters
+
 from llm import extract_filters, generate_response, classify_intent, Intent
 from search import search_properties
+from memory import get_conversation_memory, merge_filters, save_conversation_memory
 
 GREETING_REPLY = (
     "Hi there! 👋 I'm your property search assistant.\n\n"
@@ -14,7 +17,7 @@ SCHEDULE_REPLY = (
     "Our team will reach out shortly to confirm the date and time."
 )
 
-def chatbot(query):
+def chatbot(customer_id, query):
     intent = classify_intent(query)
     print("Intent:", intent)
 
@@ -28,12 +31,19 @@ def chatbot(query):
         return SCHEDULE_REPLY
 
     if intent in (Intent.PROPERTY_SEARCH, Intent.FOLLOW_UP, Intent.UNKNOWN):
-        filters = extract_filters(query)
-        print(filters)
+        new_filters = extract_filters(query)
+        remembered = get_conversation_memory(customer_id)
+        filters = merge_filters(remembered, new_filters)
+        print("Remembered:", remembered)
+        print("Merged:", filters)
+        print("Merged filters:", filters)
 
-        # If truly no filters were extracted, don't just dump random top properties
+        # If truly nothing has ever been mentioned (this turn or before), don't
+        # dump random top properties
         if not any(v is not None for v in filters.model_dump().values()):
             return GREETING_REPLY
 
+        save_conversation_memory(customer_id, filters)
+
         results = search_properties(filters)
-        return generate_response(query, results)
+        return generate_response(user_query=query,filters=filters,results=results)

@@ -189,7 +189,7 @@ def dataframe_to_json(results):
     return properties
 
 
-def generate_response(user_query, results):
+def generate_response(user_query,filters,results):
 
     if not results:
 
@@ -203,13 +203,53 @@ def generate_response(user_query, results):
         )
 
     properties = dataframe_to_json(results[:5])
+    context = []
+
+    if filters.city:
+        context.append(f"City: {filters.city}")
+
+    if filters.locality:
+        context.append(f"Locality: {filters.locality}")
+
+    if filters.property_type:
+        context.append(f"Property Type: {filters.property_type}")
+
+    if filters.min_bhk:
+        context.append(f"BHK: {filters.min_bhk}")
+
+    if filters.max_price:
+        context.append(f"Maximum Budget: ₹{filters.max_price:,}")
+
+    if filters.furnishing:
+        context.append(f"Furnishing: {filters.furnishing}")
+
+    if filters.gym:
+        context.append("Gym Required")
+
+    if filters.pool:
+        context.append("Pool Required")
+
+    conversation_context = (
+    "\n".join(context)
+    if context
+    else "No previous search preferences."
+)
 
     prompt = f"""
-You are an experienced real estate consultant.
+You are Homeseek, an intelligent real estate assistant.
 
-The user asked:
+The customer is having an ongoing conversation.
 
-{user_query}
+Current remembered search preferences:
+
+{conversation_context}
+
+Latest customer message:
+
+"{user_query}"
+
+The latest message may be a follow-up.
+Always interpret it using the remembered preferences above unless the user clearly changes them.
 
 Matching properties:
 
@@ -217,34 +257,16 @@ Matching properties:
 
 Instructions:
 
-Reply naturally.
-
-Do NOT invent any information.
-
-Mention only the first 3 properties.
-
-For every property mention:
-
-• Property Type
-• BHK
-• Locality
-• Builder
-• Society
-• Area
-• Price
-• Furnishing
-• Rating
-
-If Gym or Pool is available,
-mention it.
-
-Keep the reply below 200 words.
-
-End with:
-
-"Would you like more similar options or would you like to schedule a site visit?"
+- The customer may be continuing a previous conversation.
+- Always use the remembered search preferences unless the user explicitly changes them.
+- Never ignore previous filters.
+- If the user adds a new filter, combine it with the remembered preferences.
+- If the user says "cheaper", "larger", "show more", "with gym", etc., treat it as a refinement of the previous search.
+- Recommend only the first 3 matching properties.
+- Never invent information.
+- Keep the response under 200 words.
+- End by asking whether the customer wants more options or wants to schedule a site visit.
 """
-
     response = client.models.generate_content(
         model="gemini-2.5-flash",
         contents=prompt
