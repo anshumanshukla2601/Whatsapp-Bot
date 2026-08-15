@@ -6,7 +6,7 @@ connection = psycopg2.connect(
     port=5432,
     database="real_estate",
     user="postgres",
-    password="Aryaman@0805"
+    password="password"
 )
 
 cursor = connection.cursor(cursor_factory=RealDictCursor)

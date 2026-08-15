@@ -1,5 +1,5 @@
 from database import connection, cursor
-from llm import PropertyFilters
+from llm2 import PropertyFilters
 
 # Fields that exist on both PropertyFilters and the conversation_memory table.
 # min_area/max_area/sort_by/sort_order are NOT persisted — they only apply
@@ -124,3 +124,68 @@ def save_conversation_memory(customer_id, filters: PropertyFilters):
         )
 
     connection.commit()
+
+def check_user_status(customer_id):
+    cursor.execute(
+        "SELECT COUNT(*) as cnt FROM chat_history WHERE customer_id = %s AND sender_type = 'customer'",
+        (customer_id,)
+    )
+    total_count = cursor.fetchone()["cnt"]
+    if total_count <= 1:
+        return total_count, 0
+
+    cursor.execute(
+        """
+        SELECT timestamp
+        FROM chat_history
+        WHERE customer_id = %s AND sender_type = 'customer'
+        ORDER BY timestamp DESC
+        LIMIT 2
+        """,
+        (customer_id,)
+    )
+    rows = cursor.fetchall()
+    if len(rows) == 2:
+        try:
+            time_diff = int(rows[0]["timestamp"]) - int(rows[1]["timestamp"])
+            return total_count, time_diff
+        except (ValueError, TypeError):
+            return total_count, 0
+    return total_count, 0
+
+def clear_user_data(customer_id):
+    cursor.execute(
+        "DELETE FROM conversation_memory WHERE customer_id = %s",(customer_id,)
+    )
+    cursor.execute(
+        "DELETE FROM chat_history WHERE customer_id = %s",(customer_id,)
+    )
+    connection.commit()
+
+def get_last_bot_message(customer_id):
+    cursor.execute(
+        """
+        SELECT message FROM chat_history
+        WHERE customer_id = %s AND sender_type = 'bot'
+        ORDER BY timestamp DESC
+        LIMIT 1
+        """,
+        (customer_id,)
+    )
+    row = cursor.fetchone()
+    return row["message"] if row else ""
+
+def get_recent_chat_history(customer_id, limit=6):
+    cursor.execute(
+        "SELECT sender_type, message FROM chat_history WHERE customer_id = %s ORDER BY timestamp DESC LIMIT %s",
+        (customer_id, limit)
+    )
+    rows = cursor.fetchall()
+    rows.reverse()
+    
+    history = ""
+    for row in rows:
+        sender = "👤 *Customer*" if row["sender_type"] == "customer" else "🤖 *Bot*"
+        history += f"{sender}: {row['message']}\n\n"
+        
+    return history.strip()

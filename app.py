@@ -50,6 +50,8 @@ def webhook():
             return "OK", 200
 
         reply = chatbot(customer_id, message)
+        if not reply or str(reply).strip() == "":
+            reply = "Oops, my AI engine semms to be disconnected right now. Give me a moment to get back online and try again !🛠️ "
 
         save_chat_message(
             customer_id=customer_id,
@@ -64,8 +66,14 @@ def webhook():
 
         whatsapp.send_message(chat_id, reply)
     except Exception as e:
-        print(e)
+        print("Error in Webhook",e)
+        error_str = str(e)
 
+        if "429" in error_str or "RESOURCE_EXHAUSTED" in error_str:
+            fallback_message = "I am getting a lot of requests right now and need a quick breather! 😅 Please give me about 30 seconds and try again."
+            whatsapp.send_message(chat_id, fallback_message)
+        else:
+            whatsapp.send_message(chat_id, "Oops! Something went wrong on my end.Give me a moment to fix it aand try again later! 🛠️")
     return "OK", 200
 
 @app.route("/",methods=["GET"])
