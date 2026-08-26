@@ -3,7 +3,7 @@ from psycopg2.extras import RealDictCursor
 
 connection = psycopg2.connect(
     host="localhost",
-    port=5433,
+    port=5432,
     database="real_estate",
     user="postgres",
     password="password"

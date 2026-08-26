@@ -13,59 +13,59 @@ def search_properties(filters: PropertyFilters):
 
     # ---------------- Location ----------------
 
-    if filters.city:
+    if filters.city and filters.city.lower() != "any":
         query += " AND LOWER(city) = LOWER(%s)"
         values.append(filters.city)
 
-    if filters.locality:
+    if filters.locality and filters.locality.lower() != "any":
         query += " AND LOWER(locality) = LOWER(%s)"
         values.append(filters.locality)
 
     # ---------------- Property ----------------
 
-    if filters.property_type:
+    if filters.property_type and filters.property_type.lower() != "any":
         query += " AND LOWER(property_type) = LOWER(%s)"
         values.append(filters.property_type)
 
-    if filters.listing_type:
+    if filters.listing_type and filters.listing_type.lower() != "any":
         query += " AND LOWER(listing_type) = LOWER(%s)"
         values.append(filters.listing_type)
 
     # ---------------- BHK ----------------
 
-    if filters.min_bhk is not None:
+    if filters.min_bhk is not None and filters.min_bhk != 0:
         query += " AND bhk >= %s"
         values.append(filters.min_bhk)
 
-    if filters.max_bhk is not None:
+    if filters.max_bhk is not None and filters.max_bhk != 0:
         query += " AND bhk <= %s"
         values.append(filters.max_bhk)
 
     # ---------------- Price ----------------
 
-    if filters.min_price is not None:
+    if filters.min_price is not None and filters.min_price != 0:
         query += " AND price_inr >= %s"
         values.append(filters.min_price)
 
-    if filters.max_price is not None:
+    if filters.max_price is not None and filters.max_price != 0:
         query += " AND price_inr <= %s"
         values.append(filters.max_price)
 
     # ---------------- Furnishing ----------------
 
-    if filters.furnishing:
+    if filters.furnishing and filters.furnishing.lower() != "any":
         query += " AND LOWER(furnishing)=LOWER(%s)"
         values.append(filters.furnishing)
 
     # ---------------- Builder ----------------
 
-    if filters.builder:
+    if filters.builder and filters.builder.lower() != "any":
         query += " AND LOWER(builder)=LOWER(%s)"
         values.append(filters.builder)
 
     # ---------------- Society ----------------
 
-    if filters.society:
+    if filters.society and filters.society.lower() != "any":
         query += " AND LOWER(society)=LOWER(%s)"
         values.append(filters.society)
 

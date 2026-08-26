@@ -81,79 +81,66 @@ class PropertyFilters(BaseModel):
     sort_by: Optional[str] = None
     sort_order: Optional[str] = None
 
-def extract_filters(user_query: str) -> PropertyFilters:
+def extract_filters(user_query: str, remembered: Optional[PropertyFilters] = None) -> PropertyFilters:
+    
+    # Generate a context hint based on what the bot likely just asked
+    context_hint = ""
+    if remembered:
+        if not remembered.locality:
+            context_hint = "The bot just asked the user for their preferred LOCALITY. If the user replies with 'Any', 'anywhere', 'none', or a short location name, map it to the 'locality' field."
+        elif remembered.min_bhk is None and remembered.max_bhk is None:
+            context_hint = "The bot just asked the user for their BHK requirement. If the user replies with a number or 'any', map it to 'min_bhk' and 'max_bhk'."
+        elif remembered.max_price is None:
+            context_hint = "The bot just asked the user for their BUDGET. If they reply with an amount (e.g., 3cr) or 'any', map it to 'max_price'."
+        elif not remembered.property_type and not remembered.listing_type:
+            context_hint = "The bot just asked the user for their PROPERTY TYPE. If they reply with 'apartment', 'villa', or 'any', map it to 'property_type'."
 
     prompt = f"""
 You are an expert real estate assistant.
-
 Your task is to extract search filters from the user's query.
-
 Return ONLY valid JSON.
 
-Rules:
+{f'CONTEXT ABOUT CURRENT CONVERSATION: {context_hint}' if context_hint else ''}
 
+Rules:
 1. If user says "3 BHK"
 min_bhk = 3
 max_bhk = 3
 
 2. Convert prices
-
 1 lakh = 100000
-
 1 crore = 10000000
+Examples: 2 crore = 20000000, 75 lakh = 7500000
 
-Examples
+3. Whitefield, Hebbal, Baner, Wakad etc are LOCALITIES. Do NOT put them in city.
 
-2 crore = 20000000
+4. If city is not mentioned, keep city null.
 
-75 lakh = 7500000
+5. If a value isn't mentioned, return null.
 
-3. Whitefield, Hebbal, Baner, Wakad etc are LOCALITIES.
-
-Do NOT put them in city.
-
-4. If city is not mentioned,
-keep city null.
-
-5. If a value isn't mentioned,
-return null.
+6. **CRITICAL: If the user explicitly states they have NO PREFERENCE for a field (e.g., "any locality", "I don't mind", "Any"), set that specific field's value to the string "Any".**
 
 Schema:
-
 {PropertyFilters.model_json_schema()}
 
 User Query:
-
 {user_query}
 """
-
     response = client.models.generate_content(
         model="gemini-2.5-flash",
         contents=prompt
     )
 
     text = response.text.strip()
-
     if text.startswith("```"):
-        text = (
-            text
-            .replace("```json", "")
-            .replace("```", "")
-            .strip()
-        )
+        text = text.replace("```json", "").replace("```", "").strip()
 
     try:
-
         filters = PropertyFilters.model_validate_json(text)
-
         return filters
-
     except ValidationError as e:
-
         print(e)
-
         return PropertyFilters()
-    
 
 def dataframe_to_json(results):
 
@@ -189,7 +176,7 @@ def dataframe_to_json(results):
     return properties
 
 
-def generate_response(user_query, results):
+def generate_response(user_query,filters,results, last_bot_reply=""):
 
     if not results:
 
@@ -201,56 +188,99 @@ def generate_response(user_query, results):
             "• Reducing filters\n\n"
             "I'll be happy to help you find another property."
         )
+    top_results = results[:3]
+    properties = dataframe_to_json(top_results)
+    total_found = len(results)
+    displayed_count = len(properties)
+    context = []
 
-    properties = dataframe_to_json(results[:5])
+    if filters.city:
+        context.append(f"City: {filters.city}")
+
+    if filters.locality:
+        context.append(f"Locality: {filters.locality}")
+
+    if filters.property_type:
+        context.append(f"Property Type: {filters.property_type}")
+
+    if filters.min_bhk:
+        context.append(f"BHK: {filters.min_bhk}")
+
+    if filters.max_price:
+        context.append(f"Maximum Budget: ₹{filters.max_price:,}")
+
+    if filters.furnishing:
+        context.append(f"Furnishing: {filters.furnishing}")
+
+    if filters.gym:
+        context.append("Gym Required")
+
+    if filters.pool:
+        context.append("Pool Required")
+
+    conversation_context = (
+    "\n".join(context)
+    if context
+    else "No previous search preferences."
+)
 
     prompt = f"""
-You are an experienced real estate consultant.
+You are Homeseek, an intelligent real estate assistant.
+The customer is having an ongoing conversation.
 
-The user asked:
+Current remembered search preferences:
+{conversation_context}
 
-{user_query}
+Latest customer message:
+"{user_query}"
 
-Matching properties:
+Previous Message You Sent:
+"{last_bot_reply}"
 
+The latest message may be a follow-up.
+Always interpret it using the remembered preferences above unless the user clearly changes them.
+
+Total properties found in database matching criteria: {total_found}
+Top properties data to recommend from:
 {json.dumps(properties, indent=2)}
-
 Instructions:
 
-Reply naturally.
-
-Do NOT invent any information.
-
-Mention only the first 3 properties.
-
-For every property mention:
-
-• Property Type
-• BHK
-• Locality
-• Builder
-• Society
-• Area
-• Price
-• Furnishing
-• Rating
-
-If Gym or Pool is available,
-mention it.
-
-Keep the reply below 200 words.
-
-End with:
-
-"Would you like more similar options or would you like to schedule a site visit?"
+- The customer may be continuing a previous conversation.
+- Always use the remembered search preferences unless the user explicitly changes them.
+- Never ignore previous filters.
+- If the user adds a new filter, combine it with the remembered preferences.
+- If the user asks for "more" options, check the "Previous Message You Sent" and the "Total properties found".
+- If the user says "cheaper", "larger", "show more", "with gym", etc., treat it as a refinement of the previous search.
+- CRITICAL: If you have already shown all the available properties in your previous message, do not repeat them. Politely inform them that those are the only options currently available for their exact filters and suggest they change their criteria.
+- CRITICAL: You have been provided with exactly {displayed_count} propert(ies) in the JSON above. You MUST state that you found {displayed_count} propert(ies) and list ONLY the ones provided. Do not invent, hallucinate, or add placeholder properties.
+- Never invent information.
+- Keep the response under 200 words.
+- End by asking whether the customer wants to refine their search or schedule a site visit.
 """
-
     response = client.models.generate_content(
         model="gemini-2.5-flash",
         contents=prompt
     )
 
     return response.text
+
+def ask_for_missing_details(filters: PropertyFilters) -> str:
+    # Use returns to ensure only ONE question is asked at a time
+    location_str = f" in **{filters.city.title()}**" if filters.city and filters.city.lower() != "any" else ""
+
+    if not filters.locality:
+        return f"Got it! I can definitely help you find properties{location_str}. 🏡\n\nWhat is your preferred locality/area (e.g., Whitefield, Indiranagar)? You can also just say 'Any'."
+        
+    if filters.min_bhk is None and filters.max_bhk is None:
+        return "Great! How many bedrooms are you looking for? (e.g., 2 BHK, 3 BHK, or 'Any')"
+        
+    if filters.max_price is None:
+        return "Noted. What is your budget or maximum price limit? (e.g., under 1.5 Cr, 3 Cr, or 'Any')"
+        
+    if not filters.property_type and not filters.listing_type:
+        return "Almost done! What type of property do you prefer? (e.g., Apartment, Villa, or 'Any')"
+
+    return ""
 
 
 if __name__ == "__main__":
